@@ -263,16 +263,53 @@ KEYWORD_MAP = {
 }
 
 
+def _compile_keyword_patterns():
+    """
+    Pencocokan per KATA UTUH (bukan substring). Sebelumnya `kw in nama` bikin
+    "lip" cocok dengan "Philips"/"clip"/"slippers", "tea" dengan "steamer",
+    "table" dengan "portable", "heels" dengan "wheels", "gula" dengan "regular".
+    Boleh diikuti akhiran jamak (s/es): "earphone" tetap cocok dengan "Earphones".
+    Urutan kategori & keyword TIDAK berubah.
+    """
+    compiled = []
+    for kategori, keywords in KEYWORD_MAP.items():
+        for kw in keywords:
+            kw_clean = kw.strip().lower()
+            if not kw_clean:
+                continue
+            pat = re.compile(r"(?<![a-z0-9])" + re.escape(kw_clean) + r"(?:s|es)?(?![a-z0-9])")
+            compiled.append((kategori, pat))
+    return compiled
+
+
+_KEYWORD_PATTERNS = _compile_keyword_patterns()
+
+# Aturan KHUSUS yang dicek SEBELUM KEYWORD_MAP: kasus yang urutan kategori biasa
+# salah menebak (mis. "Vitamin C Serum" kena "vitamin" -> Health padahal skincare;
+# "Green Tea Cleanser" kena "tea" -> Food; kipas/pemasak/alat cukur tidak punya
+# keyword). Tambah baris baru di sini kalau ketemu kasus salah kategori lain.
+_PRE_RULES = [
+    (re.compile(r"(baby|bottle|nipple|teat|feeding).{0,25}(cleanser|cleaner|cleaning|wash|liquid)|pureen"), "Toys Kids & Babies"),
+    (re.compile(r"vitamin c.{0,40}(serum|ampoule|booster|cream|moisturi[sz]er)|(serum|ampoule|booster).{0,40}vitamin c|\bc15\b|paula'?s choice"), "Beauty & Personal Care"),
+    (re.compile(r"cushion\s*(foundation|compact|spf)|\bfoundation\b|bb cushion|air cushion|eye cream|\bpdrn\b|cleanser|face wash|facial wash|facial foam"), "Beauty & Personal Care"),
+    (re.compile(r"hair clipper|hair trimmer|\bshaver\b|\brazor\b|\bepilator\b"), "Beauty & Personal Care"),
+    (re.compile(r"(vacuum|insulated|thermos|termos).{0,30}(flask|tumbler|bottle|mug|cup)|(flask|tumbler|bottle|mug|cup).{0,30}vacuum|\btumbler\b|thermal cup"), "Home & Living"),
+    (re.compile(r"(handheld|mini|neck|portable|usb|desk|stand|clip|tower|rechargeable|misting|cooling)\s+fan\b|\bfans?\b.{0,12}(speed|rechargeable)|steam iron|\bcookers?\b|steamboat|air cooler|\btoaster\b"), "Home Appliances"),
+]
+
+
 def classify_by_keyword(nama_produk: str) -> str | None:
     """
-    Cek apakah nama produk mengandung keyword yang dikenal.
+    Cek apakah nama produk mengandung keyword yang dikenal (kata utuh).
     Return nama kategori kalau ketemu, None kalau tidak ada yang cocok.
     """
     nama_lower = nama_produk.lower()
-    for kategori, keywords in KEYWORD_MAP.items():
-        for kw in keywords:
-            if kw in nama_lower:
-                return kategori
+    for pat, kategori in _PRE_RULES:
+        if pat.search(nama_lower):
+            return kategori
+    for kategori, pat in _KEYWORD_PATTERNS:
+        if pat.search(nama_lower):
+            return kategori
     return None
 
 # ============================================================
