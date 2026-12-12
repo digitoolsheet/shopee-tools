@@ -68,7 +68,8 @@ CATEGORY_COL_LETTER = os.environ.get("CATEGORY_COL", "X").strip().upper()
 
 SHEETS_SCOPES = ["https://www.googleapis.com/auth/spreadsheets"]
 
-GROQ_MODEL = "llama-3.3-70b-versatile"
+# llama-3.3-70b-versatile dimatikan Groq 16 Agu 2026 (HTTP 404). Pengganti resmi: openai/gpt-oss-120b.
+GROQ_MODEL = os.environ.get("GROQ_MODEL", "openai/gpt-oss-120b")
 GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
 
 AI_BATCH_SIZE = 20  # jumlah produk per 1 kali panggilan AI (buat yang gak ketemu keyword)
@@ -418,6 +419,9 @@ Jangan tambahkan teks lain selain JSON array tersebut."""
         "temperature": 0.1,
         "response_format": {"type": "json_object"},
     }
+    if "gpt-oss" in GROQ_MODEL:
+        # model reasoning: batasi "berpikir" supaya cepat & hemat token
+        payload["reasoning_effort"] = "low"
     headers = {
         "Authorization": f"Bearer {GROQ_API_KEY}",
         "Content-Type": "application/json",
@@ -433,6 +437,8 @@ Jangan tambahkan teks lain selain JSON array tersebut."""
                 time.sleep(wait_time)
                 continue
 
+            if resp.status_code >= 400:
+                print(f"[ERROR] Groq HTTP {resp.status_code}: {resp.text[:300]}")
             resp.raise_for_status()
             data = resp.json()
             text = data["choices"][0]["message"]["content"]
