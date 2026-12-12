@@ -13,6 +13,7 @@ on:
           - tracker1
           - tracker2
           - tracker3
+          - tracker4
   schedule:
     - cron: '0 */12 * * *'  # tiap 12 jam, otomatis jalanin SEMUA tracker (berurutan)
 
@@ -70,4 +71,17 @@ jobs:
           SHEET_NAME: "Tracker"
           PRODUCT_COL: "I"
           CATEGORY_COL: "T"
+        run: python shopee_class.py
+
+      # Tracker 4 (layout ramping A-S: I = Nama Produk, R = Kategori -- BUKAN T)
+      - name: Classifier — Tracker 4
+        if: github.event_name == 'schedule' || github.event.inputs.target == 'all' || github.event.inputs.target == 'tracker4'
+        continue-on-error: true
+        env:
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          SPREADSHEET_ID: ${{ secrets.SPREADSHEET_ID_TRACKER4 }}
+          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+          SHEET_NAME: "Tracker"
+          PRODUCT_COL: "I"
+          CATEGORY_COL: "R"
         run: python shopee_class.py
